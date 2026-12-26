@@ -4,7 +4,7 @@
 
 param(
   [Parameter(Mandatory = $true)][string]$User,
-  [string]$Repo = "shigang-study"
+  [string]$Repo = "jindaishi-study"
 )
 
 $ErrorActionPreference = "Stop"
