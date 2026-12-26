@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<meta name="description" content="近代史沉浸式研学 Web-App：十个历史驿站、九套历史拼图、三种认知工具，在史料中行走，在思辨中抵达。纯前端网页应用，可在浏览器直接研学，也可离线继续使用；研学数据只保存在本机。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="近代史研学">
+<meta name="format-detection" content="telephone=no">
+<title>近代史沉浸式研学 Web-App</title>
+
+<!-- ============================================================
+     说明：本文件是可直接双击打开运行的单页应用（单 HTML 文件）。
+     1. Tailwind CSS 使用官方 Play CDN 运行时以内联方式打包在本文件中，
+        因此断网也能正常使用，不需要任何外部网络请求。
+     2. 全部业务数据保存在浏览器 localStorage（键名 shigang_immersive_study_v1），
+        属于纯前端网页应用，研学数据只在浏览器本机缓存，不上传服务器、不进网站仓库，也不收集任何个人信息。
+     3. 需要替换插画时，修改数据区顶部的 ASSET_OVERRIDES 即可。
+     4. 打包 APK / iOS PWA：本页可直接作为 WebView 入口或“添加到主屏幕”的页面；
+        manifest 会在运行时自动注入（见文件末尾的 PWA 片段）。
+     ============================================================ -->
+
+<!-- Tailwind CSS 官方运行时（已内联，无需联网）。下面两行仅用于屏蔽其“请勿在生产环境使用 CDN”的控制台提示。 -->
+<script>(function(){var w=console.warn;console.warn=function(m){if(typeof m==='string'&&m.indexOf('cdn.tailwindcss.com')>-1){return;}return w.apply(console,arguments);};window.__twRestore=function(){console.warn=w;};})();</script>
+<script>{{TAILWIND}}</script>
+<script>if(window.__twRestore){window.__twRestore();delete window.__twRestore;}</script>
+
+<style>
+{{STYLE}}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     登录门禁（仅 admin/admin，不开放注册，仅作进入提示）
+     ============================================================ -->
+<div id="loginView" class="login-screen" hidden>
+  <form class="login-card" id="loginForm" autocomplete="off">
+    <div class="login-seal seal-wide">近代史</div>
+    <h1 class="login-title">研学登录</h1>
+    <p class="login-sub">进入研学空间前，请先确认账户</p>
+
+    <label class="login-label" for="loginUser">账户</label>
+    <input class="login-input" id="loginUser" name="user" type="text" inputmode="text"
+           autocomplete="username" placeholder="请输入账户" spellcheck="false">
+
+    <label class="login-label" for="loginPass">密码</label>
+    <input class="login-input" id="loginPass" name="password" type="password"
+           autocomplete="current-password" placeholder="请输入密码">
+
+    <p class="login-err" id="loginErr" role="alert" aria-live="polite"></p>
+
+    <button type="submit" class="btn btn-primary btn-block" id="loginBtn">进入研学</button>
+
+    <p class="login-note">本应用为纯前端网页应用，登录仅作为进入提示，不代表任何权限差异；研学数据只缓存在本机浏览器，不会同步到网站或 GitHub；
+      研学数据仍全部保存在本机。</p>
+  </form>
+</div>
+
+<!-- 长卷背景层：章节切换时交叉淡入，避免硬切 -->
+<div class="story-stage" id="storyStage" aria-hidden="true">
+  <div class="stage-layer" data-layer="a"></div>
+  <div class="stage-layer" data-layer="b"></div>
+  <div class="stage-veil"></div>
+</div>
+
+<!-- 主视图容器：由路由渲染 -->
+<main id="mainView" class="app-shell" role="main"></main>
+
+<!-- 底部固定 5 个 Tab 导航 -->
+<nav class="bottom-nav" aria-label="主导航">
+  <div class="bottom-nav-inner">
+    <a class="nav-item" href="#/" data-nav-key="home" aria-label="首页">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M9.5 20v-6h5v6"/></svg>
+      <span>首页</span>
+    </a>
+    <a class="nav-item" href="#/stations" data-nav-key="stations" aria-label="驿站长廊">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2V4Z"/><path d="M6 4a2 2 0 0 0-2 2v2h2"/><path d="M9 9h7M9 13h7"/></svg>
+      <span>驿站长廊</span>
+    </a>
+    <a class="nav-item" href="#/puzzles" data-nav-key="puzzles" aria-label="拼图闯关">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><path d="M16.5 14v5M14 16.5h5"/></svg>
+      <span>拼图闯关</span>
+    </a>
+    <a class="nav-item" href="#/workshop" data-nav-key="workshop" aria-label="历史认知工坊">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>
+      <span>认知工坊</span>
+    </a>
+    <a class="nav-item" href="#/archive" data-nav-key="archive" aria-label="研学档案">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M3 4h18v3H3z"/><path d="M9 11h6M9 15h4"/></svg>
+      <span>研学档案</span>
+    </a>
+  </div>
+</nav>
+
+<!-- 弹窗容器 -->
+<div id="modalRoot"></div>
+<!-- 轻提示容器 -->
+<div id="toastRoot" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+<!-- 打印版研学手册容器（导出 PDF 时使用） -->
+<div id="printRoot" aria-hidden="true"></div>
+
+<!-- ============================================================
+     配图素材：压缩内嵌的插画（离线可用）
+     ============================================================ -->
+<script>
+{{IMAGES}}
+</script>
+
+<!-- ============================================================
+     数据层：史料、驿站、拼图、时间轴、因果图谱
+     ============================================================ -->
+<script>
+{{DATA}}
+</script>
+
+<!-- ============================================================
+     核心层：工具函数、状态、弹窗、占位插画、徽章与卡片绘制
+     ============================================================ -->
+<script>
+{{CORE}}
+</script>
+
+<!-- ============================================================
+     驿站与拼图视图
+     ============================================================ -->
+<script>
+{{STATION}}
+</script>
+
+<!-- ============================================================
+     历史认知工坊视图
+     ============================================================ -->
+<script>
+{{WORKSHOP}}
+</script>
+
+<!-- ============================================================
+     研学档案视图
+     ============================================================ -->
+<script>
+{{ARCHIVE}}
+</script>
+
+<!-- ============================================================
+     登录门禁逻辑
+     ============================================================ -->
+<script>
+{{AUTH}}
+</script>
+
+<!-- ============================================================
+     路由与全局事件
+     ============================================================ -->
+<script>
+{{ROUTER}}
+</script>
+
+<!-- ============================================================
+     PWA 片段：运行时注入 manifest，便于“添加到主屏幕”离线使用
+     （如需正式上架，可将 manifest 与 Service Worker 拆成独立文件）
+     ============================================================ -->
+<script>
+(function () {
+  try {
+    var iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#8f0b20"/><rect x="36" y="36" width="440" height="440" rx="72" fill="none" stroke="#d4af37" stroke-width="10"/><text x="256" y="300" text-anchor="middle" font-size="230" font-family="Songti SC, SimSun, serif" font-weight="700" fill="#f0d98a">近代史</text></svg>';
+    var iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+    var manifest = {
+      name: '近代史沉浸式研学 Web-App',
+      short_name: '近代史研学',
+      description: '十个历史驿站、九套历史拼图、三种认知工具的沉浸式历史研学应用。',
+      start_url: '.',
+      scope: '.',
+      display: 'standalone',
+      orientation: 'portrait',
+      background_color: '#f8f5f0',
+      theme_color: '#c8102e',
+      lang: 'zh-CN',
+      icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
+    };
+    var blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    var link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = URL.createObjectURL(blob);
+    document.head.appendChild(link);
+    var appleIcon = document.createElement('link');
+    appleIcon.rel = 'apple-touch-icon';
+    appleIcon.href = iconUrl;
+    document.head.appendChild(appleIcon);
+  } catch (err) { /* 打包为 APK 内嵌 WebView 时忽略即可 */ }
+})();
+</script>
+</body>
+</html>
